@@ -4,19 +4,27 @@
 #include <string>
 #include <vector>
 
-// Structure to represent an edge in the graph
+using namespace std;
+
+// Edge = flight
 struct Edge {
-    std::string destination;
+    string destination;
     double distance;
     double cost;
 
-    Edge(const std::string& dest, double dist, double c)
+    Edge(const string& dest, double dist, double c)
         : destination(dest), distance(dist), cost(c) {}
 };
 
-// Structure to store path results
+// Pair for airport and edges
+struct EdgePort {
+    string airport;
+    vector<Edge> edges;
+};
+
+// Path result structure
 struct PathResult {
-    std::vector<std::string> path;
+    vector<string> path;
     double totalWeight;
 
     PathResult() : totalWeight(0.0) {}
@@ -24,48 +32,41 @@ struct PathResult {
 
 class Graph {
 private:
-    // Adjacency list representation
-    std::vector<std::pair<std::string, std::vector<Edge>>> adjList;
 
-    // Helper function for Dijkstra's algorithm
-    PathResult dijkstra(const std::string& start,
-                        const std::string& end,
+    // adjacency list
+    vector<EdgePort> adjList;
+
+    // Dijkstra helper
+    PathResult dijkstra(const string& start,
+                        const string& end,
                         bool useDistance);
 
 public:
-    // Constructor
+
     Graph();
 
-    // Load graph from CSV file
-    void loadFromCSV(const std::string& filename);
+    void loadFromCSV(const string& filename);
 
-    // Add edge manually ( For testing)
-    void addEdge(const std::string& origin,
-                 const std::string& destination,
+    void addEdge(const string& origin,
+                 const string& destination,
                  double distance,
                  double cost);
 
-    // Shortest path between two airports
-    PathResult shortestPath(const std::string& origin,
-                            const std::string& destination,
+    PathResult shortestPath(const string& origin,
+                            const string& destination,
                             bool useDistance = true);
 
-    // Shortest paths to all airports in a state
-    std::vector<PathResult> shortestPathsToState(
-        const std::string& origin,
-        const std::vector<std::string>& destinationAirports,
+    vector<PathResult> shortestPathsToState(
+        const string& origin,
+        const vector<string>& destinationAirports,
         bool useDistance = true);
 
-    // Shortest path with maximum number of stops
-    PathResult shortestPathWithStops(const std::string& origin,
-                                     const std::string& destination,
+    PathResult shortestPathWithStops(const string& origin,
+                                     const string& destination,
                                      int maxStops,
                                      bool useDistance = true);
 
-    // Utility function to print a path
     void printPath(const PathResult& result);
-
-    
 };
 
 #endif
