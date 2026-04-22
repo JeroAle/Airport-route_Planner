@@ -3,67 +3,89 @@
 #include <fstream>
 #include <sstream>
 
-// Helper function to get or create airport entry in adjacency list
-std::vector<Edge>& getOrCreateAirport(
-    std::vector<std::pair<std::string, std::vector<Edge>>>& adjList,
-    const std::string& airport) {
-    for (auto& pair : adjList) {
-        if (pair.first == airport) {
-            return pair.second;
+using namespace std;
+
+
+// get or create airport
+vector<Edge>& getOrCreateAirport(
+    vector<EdgePort>& adjList,
+    const string& airport) {
+
+    for (auto& port : adjList) {
+        if (port.airport == airport) {
+            return port.edges;
         }
     }
-    adjList.push_back({airport, std::vector<Edge>()});
-    return adjList.back().second;
+
+    EdgePort newPort;
+    newPort.airport = airport;
+
+    adjList.push_back(newPort);
+
+    return adjList.back().edges;
 }
 
-// Helper function to find airport entry in adjacency list
-std::vector<Edge>* findAirport(
-    std::vector<std::pair<std::string, std::vector<Edge>>>& adjList,
-    const std::string& airport) {
-    for (auto& pair : adjList) {
-        if (pair.first == airport) {
-            return &pair.second;
+
+// find airport
+vector<Edge>* findAirport(
+    vector<EdgePort>& adjList,
+    const string& airport) {
+
+    for (auto& port : adjList) {
+        if (port.airport == airport) {
+            return &port.edges;
         }
     }
+
     return nullptr;
 }
 
+
 Graph::Graph() {}
 
-// Add edge to graph
-void Graph::addEdge(const std::string& origin,
-                    const std::string& destination,
+
+// add edge
+void Graph::addEdge(const string& origin,
+                    const string& destination,
                     double distance,
                     double cost) {
-    std::vector<Edge>& edges = getOrCreateAirport(adjList, origin);
+
+    vector<Edge>& edges = getOrCreateAirport(adjList, origin);
     edges.push_back(Edge(destination, distance, cost));
 }
 
-// Load CSV file
-void Graph::loadFromCSV(const std::string& filename) {
-    std::ifstream file(filename);
-    std::string line;
+
+// load CSV
+void Graph::loadFromCSV(const string& filename) {
+
+    ifstream file(filename);
+    string line;
 
     if (!file.is_open()) {
-        std::cerr << "Error: Could not open file.\n";
+        cerr << "Error: Could not open file.\n";
         return;
     }
 
-    
+    getline(file, line); // skip header
+
     while (getline(file, line)) {
-        std::stringstream ss(line);
-        std::string origin, destination;
+
+        stringstream ss(line);
+
+        string origin, destination;
+        string origin_city, destination_city;
+        string temp;
+
         double distance, cost;
-        std::string temp, origin_city, destination_city;
 
         getline(ss, origin, ',');
         getline(ss, destination, ',');
         getline(ss, origin_city, ',');
         getline(ss, destination_city, ',');
         getline(ss, temp, ',');
-        distance = std::stod(temp);
+        distance = stod(temp);
         getline(ss, temp, ',');
-        cost = std::stod(temp);
+        cost = stod(temp);
 
         addEdge(origin, destination, distance, cost);
     }
@@ -71,22 +93,22 @@ void Graph::loadFromCSV(const std::string& filename) {
     file.close();
 }
 
-// Dijkstra’s algorithm
-PathResult Graph::dijkstra(const std::string& start,
-                           const std::string& end,
+
+// Dijkstra
+PathResult Graph::dijkstra(const string& start,
+                           const string& end,
                            bool useDistance) {
 
-    std::vector<std::pair<std::string, double>> dist;
-    std::vector<std::pair<std::string, std::string>> prev;
+    vector<pair<string,double>> dist;
+    vector<pair<string,string>> prev;
+
     const double INF = 1e9;
 
-    // Initialize distances
-    for (auto& pair : adjList) {
-        dist.push_back({pair.first, INF});
-        prev.push_back({pair.first, ""});
+    for (auto& port : adjList) {
+        dist.push_back({port.airport, INF});
+        prev.push_back({port.airport, ""});
     }
 
-    // Set start distance to 0
     for (auto& p : dist) {
         if (p.first == start) {
             p.second = 0;
@@ -94,24 +116,25 @@ PathResult Graph::dijkstra(const std::string& start,
         }
     }
 
-    // Vector to track visited nodes
-    std::vector<std::string> visited;
+    vector<string> visited;
 
-    // Process all nodes
     for (size_t i = 0; i < adjList.size(); i++) {
-        std::string current;
+
+        string current;
         double minDist = INF;
         int minIdx = -1;
 
-        // Find unvisited node with minimum distance
         for (size_t j = 0; j < dist.size(); j++) {
+
             bool isVisited = false;
+
             for (const auto& v : visited) {
                 if (v == dist[j].first) {
                     isVisited = true;
                     break;
                 }
             }
+
             if (!isVisited && dist[j].second < minDist) {
                 minDist = dist[j].second;
                 current = dist[j].first;
@@ -125,29 +148,29 @@ PathResult Graph::dijkstra(const std::string& start,
 
         if (current == end) break;
 
-        // Find edges for current node
-        std::vector<Edge>* edges = nullptr;
-        for (auto& pair : adjList) {
-            if (pair.first == current) {
-                edges = &pair.second;
-                break;
-            }
-        }
+        vector<Edge>* edges = findAirport(adjList, current);
 
         if (edges) {
+
             for (const Edge& edge : *edges) {
+
                 double weight = useDistance ? edge.distance : edge.cost;
                 double newDist = minDist + weight;
 
                 for (size_t j = 0; j < dist.size(); j++) {
-                    if (dist[j].first == edge.destination && newDist < dist[j].second) {
+
+                    if (dist[j].first == edge.destination &&
+                        newDist < dist[j].second) {
+
                         dist[j].second = newDist;
+
                         for (auto& p : prev) {
                             if (p.first == edge.destination) {
                                 p.second = current;
                                 break;
                             }
                         }
+
                         break;
                     }
                 }
@@ -157,8 +180,8 @@ PathResult Graph::dijkstra(const std::string& start,
 
     PathResult result;
 
-    // Find end distance
     double endDist = INF;
+
     for (const auto& d : dist) {
         if (d.first == end) {
             endDist = d.second;
@@ -167,14 +190,16 @@ PathResult Graph::dijkstra(const std::string& start,
     }
 
     if (endDist == INF) {
-        std::cout << "No path exists.\n";
+        cout << "No path exists.\n";
         return result;
     }
 
-    // Reconstruct path
-    std::string current = end;
+    string current = end;
+
     while (current != start) {
+
         result.path.push_back(current);
+
         for (const auto& p : prev) {
             if (p.first == current) {
                 current = p.second;
@@ -182,43 +207,49 @@ PathResult Graph::dijkstra(const std::string& start,
             }
         }
     }
+
     result.path.push_back(start);
 
-    // Reverse path manually
-    std::vector<std::string> reversed;
+    vector<string> reversed;
+
     for (int i = result.path.size() - 1; i >= 0; i--) {
         reversed.push_back(result.path[i]);
     }
-    result.path = reversed;
 
+    result.path = reversed;
     result.totalWeight = endDist;
+
     return result;
 }
 
-// Shortest path between two airports
-PathResult Graph::shortestPath(const std::string& origin,
-                               const std::string& destination,
+
+// shortest path
+PathResult Graph::shortestPath(const string& origin,
+                               const string& destination,
                                bool useDistance) {
 
     PathResult result = dijkstra(origin, destination, useDistance);
 
     if (result.path.empty()) {
-        std::cout << "No path found from " << origin
-                  << " to " << destination << ".\n";
+        cout << "No path found from "
+             << origin << " to "
+             << destination << ".\n";
     }
 
     return result;
 }
 
-// Shortest paths to all airports in a state
-std::vector<PathResult> Graph::shortestPathsToState(
-    const std::string& origin,
-    const std::vector<std::string>& destinationAirports,
+
+// paths to state
+vector<PathResult> Graph::shortestPathsToState(
+    const string& origin,
+    const vector<string>& destinationAirports,
     bool useDistance) {
 
-    std::vector<PathResult> results;
+    vector<PathResult> results;
 
     for (const auto& airport : destinationAirports) {
+
         PathResult res = dijkstra(origin, airport, useDistance);
 
         if (!res.path.empty()) {
@@ -227,56 +258,56 @@ std::vector<PathResult> Graph::shortestPathsToState(
     }
 
     if (results.empty()) {
-        std::cout << "No paths found to destination state.\n";
+        cout << "No paths found to destination state.\n";
     }
 
     return results;
 }
 
-// Shortest path with max stops (modified BFS/Dijkstra hybrid)
-PathResult Graph::shortestPathWithStops(const std::string& origin,
-                                         const std::string& destination,
+
+// stop-limited path
+PathResult Graph::shortestPathWithStops(const string& origin,
+                                         const string& destination,
                                          int maxStops,
                                          bool useDistance) {
 
     struct Node {
-        std::string airport;
+        string airport;
         double cost;
         int stops;
-        std::vector<std::string> path;
+        vector<string> path;
     };
 
-    std::vector<Node> q;
-    q.push_back({origin, 0, 0, {origin}});
+    vector<Node> q;
+    q.push_back({origin,0,0,{origin}});
 
     PathResult bestResult;
     const double INF = 1e9;
+
     bestResult.totalWeight = INF;
 
     size_t frontIdx = 0;
+
     while (frontIdx < q.size()) {
+
         Node current = q[frontIdx];
         frontIdx++;
 
         if (current.airport == destination &&
             current.cost < bestResult.totalWeight) {
+
             bestResult.path = current.path;
             bestResult.totalWeight = current.cost;
         }
 
         if (current.stops > maxStops) continue;
 
-        // Find edges for current node
-        std::vector<Edge>* edges = nullptr;
-        for (auto& pair : adjList) {
-            if (pair.first == current.airport) {
-                edges = &pair.second;
-                break;
-            }
-        }
+        vector<Edge>* edges = findAirport(adjList, current.airport);
 
         if (edges) {
+
             for (const Edge& edge : *edges) {
+
                 double weight = useDistance ? edge.distance : edge.cost;
 
                 Node next = current;
@@ -291,23 +322,29 @@ PathResult Graph::shortestPathWithStops(const std::string& origin,
     }
 
     if (bestResult.path.empty()) {
-        std::cout << "No path found within stop limit.\n";
+        cout << "No path found within stop limit.\n";
     }
 
     return bestResult;
 }
 
-// Print path
+
+// print path
 void Graph::printPath(const PathResult& result) {
+
     if (result.path.empty()) {
-        std::cout << "Empty path.\n";
+        cout << "Empty path.\n";
         return;
     }
 
     for (size_t i = 0; i < result.path.size(); i++) {
-        std::cout << result.path[i];
-        if (i != result.path.size() - 1) std::cout << " -> ";
+
+        cout << result.path[i];
+
+        if (i != result.path.size() - 1)
+            cout << " -> ";
     }
 
-    std::cout << "\nTotal Weight: " << result.totalWeight << "\n";
+    cout << "\nTotal Weight: "
+         << result.totalWeight << "\n";
 }
