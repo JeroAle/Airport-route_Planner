@@ -3,8 +3,6 @@
 
 #include <string>
 #include <vector>
-#include <unordered_map>
-#include <utility>
 
 // Structure to represent an edge in the graph
 struct Edge {
@@ -27,7 +25,7 @@ struct PathResult {
 class Graph {
 private:
     // Adjacency list representation
-    std::unordered_map<std::string, std::vector<Edge>> adjList;
+    std::vector<std::pair<std::string, std::vector<Edge>>> adjList;
 
     // Helper function for Dijkstra's algorithm
     PathResult dijkstra(const std::string& start,
