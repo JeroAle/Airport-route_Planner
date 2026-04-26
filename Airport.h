@@ -16,9 +16,10 @@ struct Edge {
         : destination(dest), distance(dist), cost(c) {}
 };
 
-// airport + list of outgoing edges
+// airport + states + list of edges
 struct EdgePort {
     string airport;
+    string state;
     vector<Edge> edges;
 };
 
@@ -78,7 +79,7 @@ public:
 
     vector<PathResult> shortestPathsToState(
         const string& origin,
-        const vector<string>& destinationAirports,
+        const string& destinationState,
         bool useDistance = true);
 
     PathResult shortestPathWithStops(const string& origin,

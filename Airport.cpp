@@ -1,40 +1,84 @@
 #include "Airport.h"
 #include <iostream>
 #include <fstream>
-#include <sstream>
 
 using namespace std;
 
 
-// get or create airport and return edges
-// this function searches the adjacency list for an airport
-// if found → return its edge list
-// if not found → create it and return the new edge list
+/* =====================================================
+   HELPER FUNCTIONS
+   ===================================================== */
+
+
+/* ---------- getStateFromCity ---------- */
+// extracts the state abbreviation from a string like "City, ST"
+// example: "Allentown, PA" -> "PA"
+string getStateFromCity(const string& cityState) {
+
+    // find the comma that separates city and state
+    size_t commaPos = cityState.find(',');
+
+    // if there is no comma, return empty
+    if (commaPos == string::npos) {
+        return "";
+    }
+
+    // get substring after the comma
+    string state = cityState.substr(commaPos + 1);
+
+    // remove leading spaces (ex: " PA" -> "PA")
+    while (!state.empty() && state[0] == ' ') {
+        state.erase(0, 1);
+    }
+
+    return state;
+}
+
+
+/* ---------- setAirportState ---------- */
+// stores the state abbreviation for a specific airport
+// this allows us to later search airports by state
+void setAirportState(vector<EdgePort>& adjList,
+                     const string& airport,
+                     const string& state) {
+
+    for (auto& port : adjList) {
+
+        if (port.airport == airport) {
+
+            port.state = state;
+
+            return;
+        }
+    }
+}
+
+
+/* ---------- getOrCreateAirport ---------- */
+// Checks if airport exists and creates airport if not
+// Returns edges
 vector<Edge>& getOrCreateAirport(
     vector<EdgePort>& adjList,
     const string& airport) {
 
-    // check if airport already exists
     for (auto& port : adjList) {
         if (port.airport == airport) {
-            return port.edges; // return existing edge list
+            return port.edges;
         }
     }
 
-    // airport not found → create new entry
     EdgePort newPort;
     newPort.airport = airport;
 
     adjList.push_back(newPort);
 
-    // return edges of newly created airport
     return adjList.back().edges;
 }
 
 
-// find airport
-// returns pointer to the edge list for an airport
-// if airport does not exist → return nullptr
+/* ---------- findAirport ---------- */
+// Only checks if airport exists
+// returns null if not and edges if exist
 vector<Edge>* findAirport(
     vector<EdgePort>& adjList,
     const string& airport) {
@@ -49,6 +93,7 @@ vector<Edge>* findAirport(
 }
 
 
+/* ---------- getAirportIndex ---------- */
 // find index of airport in adjacency list
 // used by Kruskal to map airport code → index
 int getAirportIndex(vector<EdgePort>& adjList, const string& airport) {
@@ -61,9 +106,18 @@ int getAirportIndex(vector<EdgePort>& adjList, const string& airport) {
 }
 
 
+
+/* =====================================================
+   GRAPH CONSTRUCTION
+   ===================================================== */
+
+
+/* ---------- Graph Constructor ---------- */
 Graph::Graph() {}
 
 
+
+/* ---------- addEdge ---------- */
 // add edge
 // adds a directed flight from origin → destination
 void Graph::addEdge(const string& origin,
@@ -71,17 +125,16 @@ void Graph::addEdge(const string& origin,
                     double distance,
                     double cost) {
 
-    // get origin airport edges
     vector<Edge>& edges = getOrCreateAirport(adjList, origin);
 
-    // ensure destination airport exists
     getOrCreateAirport(adjList, destination);
 
-    // add new edge
     edges.push_back(Edge(destination, distance, cost));
 }
 
 
+
+/* ---------- loadFromCSV ---------- */
 // load CSV
 // reads airport flight data and builds the graph
 void Graph::loadFromCSV(const string& filename) {
@@ -94,7 +147,7 @@ void Graph::loadFromCSV(const string& filename) {
         return;
     }
 
-    getline(file, line); // skip header row
+    getline(file, line);
 
     while (getline(file, line)) {
 
@@ -104,14 +157,12 @@ void Graph::loadFromCSV(const string& filename) {
         string current;
         bool inQuotes = false;
 
-        // parse CSV manually so commas inside quotes are ignored
         for (char ch : line) {
 
             if (ch == '"') {
                 inQuotes = !inQuotes;
             }
 
-            // comma outside quotes = new field
             else if (ch == ',' && !inQuotes) {
                 fields.push_back(current);
                 current.clear();
@@ -124,7 +175,6 @@ void Graph::loadFromCSV(const string& filename) {
 
         fields.push_back(current);
 
-        // skip malformed rows
         if (fields.size() < 6) {
             continue;
         }
@@ -146,24 +196,36 @@ void Graph::loadFromCSV(const string& filename) {
         }
 
         addEdge(origin, destination, distance, cost);
+
+        string originState = getStateFromCity(fields[2]);
+        string destinationState = getStateFromCity(fields[3]);
+
+        setAirportState(adjList, origin, originState);
+        setAirportState(adjList, destination, destinationState);
     }
 
     file.close();
 }
 
 
+
+/* =====================================================
+   SHORTEST PATH ALGORITHMS
+   ===================================================== */
+
+
+/* ---------- dijkstra ---------- */
 // Dijkstra shortest path algorithm
 // finds minimum path based on distance OR cost
 PathResult Graph::dijkstra(const string& start,
                            const string& end,
                            bool useDistance) {
 
-    vector<pair<string,double>> dist;   // airport + best known distance
-    vector<pair<string,string>> prev;   // airport + previous airport in path
+    vector<pair<string,double>> dist;
+    vector<pair<string,string>> prev;
 
-    const double INF = 1e9; // represents unreachable
+    const double INF = 1e9;
 
-    // initialize all airports
     for (auto& port : adjList) {
         dist.push_back({port.airport, INF});
         prev.push_back({port.airport, ""});
@@ -172,10 +234,9 @@ PathResult Graph::dijkstra(const string& start,
     bool startFound = false;
     bool endFound = false;
 
-    // find start airport
     for (auto& p : dist) {
         if (p.first == start) {
-            p.second = 0; // distance from start to itself = 0
+            p.second = 0;
             startFound = true;
         }
         if (p.first == end) {
@@ -183,7 +244,6 @@ PathResult Graph::dijkstra(const string& start,
         }
     }
 
-    // invalid airport codes
     if (!startFound || !endFound) {
         cout << "Invalid airport code.\n";
         PathResult result;
@@ -192,14 +252,12 @@ PathResult Graph::dijkstra(const string& start,
 
     vector<string> visited;
 
-    // process airports
     for (size_t i = 0; i < adjList.size(); i++) {
 
         string current;
         double minDist = INF;
         int minIdx = -1;
 
-        // find unvisited airport with smallest distance
         for (size_t j = 0; j < dist.size(); j++) {
 
             bool isVisited = false;
@@ -218,7 +276,6 @@ PathResult Graph::dijkstra(const string& start,
             }
         }
 
-        // no reachable airports left
         if (minIdx == -1 || minDist == INF) break;
 
         visited.push_back(current);
@@ -231,12 +288,9 @@ PathResult Graph::dijkstra(const string& start,
 
             for (const Edge& edge : *edges) {
 
-                // choose weight type
                 double weight = useDistance ? edge.distance : edge.cost;
-
                 double newDist = minDist + weight;
 
-                // relax edges
                 for (size_t j = 0; j < dist.size(); j++) {
 
                     if (dist[j].first == edge.destination &&
@@ -244,7 +298,6 @@ PathResult Graph::dijkstra(const string& start,
 
                         dist[j].second = newDist;
 
-                        // store previous airport
                         for (auto& p : prev) {
                             if (p.first == edge.destination) {
                                 p.second = current;
@@ -263,7 +316,6 @@ PathResult Graph::dijkstra(const string& start,
 
     double endDist = INF;
 
-    // find distance to destination
     for (const auto& d : dist) {
         if (d.first == end) {
             endDist = d.second;
@@ -277,7 +329,6 @@ PathResult Graph::dijkstra(const string& start,
 
     string current = end;
 
-    // reconstruct path backwards
     while (current != start) {
 
         result.path.push_back(current);
@@ -302,7 +353,6 @@ PathResult Graph::dijkstra(const string& start,
 
     vector<string> reversed;
 
-    // reverse path
     for (int i = result.path.size() - 1; i >= 0; i--) {
         reversed.push_back(result.path[i]);
     }
@@ -313,11 +363,13 @@ PathResult Graph::dijkstra(const string& start,
     return result;
 }
 
-// shortest path
+/* =========================
+   Shortest Path Features
+   ========================= */
+
 PathResult Graph::shortestPath(const string& origin,
                                const string& destination,
                                bool useDistance) {
-
     PathResult result = dijkstra(origin, destination, useDistance);
 
     if (result.path.empty()) {
@@ -329,38 +381,36 @@ PathResult Graph::shortestPath(const string& origin,
     return result;
 }
 
-
-// paths to state
-vector<PathResult> Graph::shortestPathsToState(
-    const string& origin,
-    const vector<string>& destinationAirports,
-    bool useDistance) {
-
+vector<PathResult> Graph::shortestPathsToState(const string& origin,
+                                               const string& destinationState,
+                                               bool useDistance) {
     vector<PathResult> results;
 
-    for (const auto& airport : destinationAirports) {
+    for (const auto& port : adjList) {
+        if (port.state == destinationState) {
+            PathResult res = dijkstra(origin, port.airport, useDistance);
 
-        PathResult res = dijkstra(origin, airport, useDistance);
-
-        if (!res.path.empty()) {
-            results.push_back(res);
+            if (!res.path.empty()) {
+                results.push_back(res);
+            }
         }
     }
 
     if (results.empty()) {
-        cout << "No paths found to destination state.\n";
+        cout << "No paths found from "
+             << origin
+             << " to airports in "
+             << destinationState
+             << ".\n";
     }
 
     return results;
 }
 
-
-// stop-limited path
 PathResult Graph::shortestPathWithStops(const string& origin,
                                          const string& destination,
                                          int maxStops,
                                          bool useDistance) {
-
     struct Node {
         string airport;
         double cost;
@@ -369,7 +419,7 @@ PathResult Graph::shortestPathWithStops(const string& origin,
     };
 
     vector<Node> q;
-    q.push_back({origin,0,0,{origin}});
+    q.push_back({origin, 0, 0, {origin}});
 
     PathResult bestResult;
     const double INF = 1e9;
@@ -379,13 +429,11 @@ PathResult Graph::shortestPathWithStops(const string& origin,
     size_t frontIdx = 0;
 
     while (frontIdx < q.size()) {
-
         Node current = q[frontIdx];
         frontIdx++;
 
         if (current.airport == destination &&
             current.cost < bestResult.totalWeight) {
-
             bestResult.path = current.path;
             bestResult.totalWeight = current.cost;
         }
@@ -395,9 +443,7 @@ PathResult Graph::shortestPathWithStops(const string& origin,
         vector<Edge>* edges = findAirport(adjList, current.airport);
 
         if (edges) {
-
             for (const Edge& edge : *edges) {
-
                 double weight = useDistance ? edge.distance : edge.cost;
 
                 Node next = current;
@@ -418,33 +464,32 @@ PathResult Graph::shortestPathWithStops(const string& origin,
     return bestResult;
 }
 
-
-// print path
 void Graph::printPath(const PathResult& result) {
-
     if (result.path.empty()) {
         cout << "Empty path.\n";
         return;
     }
 
     for (size_t i = 0; i < result.path.size(); i++) {
-
         cout << result.path[i];
 
-        if (i != result.path.size() - 1)
+        if (i != result.path.size() - 1) {
             cout << " -> ";
+        }
     }
 
     cout << "\nTotal Weight: "
          << result.totalWeight << "\n";
 }
 
-void Graph::countConnections() {
+/* =========================
+   Airport Connections
+   ========================= */
 
+void Graph::countConnections() {
     vector<AirportConnections> totals;
 
     for (auto& port : adjList) {
-
         int outbound = port.edges.size();
         int inbound = 0;
 
@@ -463,12 +508,9 @@ void Graph::countConnections() {
         totals.push_back(item);
     }
 
-    // sort highest → lowest
     for (int i = 0; i < totals.size(); i++) {
         for (int j = i + 1; j < totals.size(); j++) {
-
             if (totals[j].connections > totals[i].connections) {
-
                 AirportConnections temp = totals[i];
                 totals[i] = totals[j];
                 totals[j] = temp;
@@ -482,8 +524,12 @@ void Graph::countConnections() {
         cout << p.airport << " : " << p.connections << endl;
     }
 }
-Graph Graph::makeUndirectedGraph() {
 
+/* =========================
+   Undirected Graph
+   ========================= */
+
+Graph Graph::makeUndirectedGraph() {
     Graph undirected;
 
     for (int i = 0; i < adjList.size(); i++) {
@@ -498,7 +544,6 @@ Graph Graph::makeUndirectedGraph() {
             double costUV = 0;
             double costVU = 0;
 
-            // check if u -> v exists
             for (const auto& edge : adjList[i].edges) {
                 if (edge.destination == v) {
                     foundUV = true;
@@ -507,7 +552,6 @@ Graph Graph::makeUndirectedGraph() {
                 }
             }
 
-            // check if v -> u exists
             for (const auto& edge : adjList[j].edges) {
                 if (edge.destination == u) {
                     foundVU = true;
@@ -516,21 +560,17 @@ Graph Graph::makeUndirectedGraph() {
                 }
             }
 
-            // case 1: only u -> v exists
             if (foundUV && !foundVU) {
                 undirected.addEdge(u, v, 0, costUV);
                 undirected.addEdge(v, u, 0, costUV);
             }
-
-            // case 2: only v -> u exists
             else if (!foundUV && foundVU) {
                 undirected.addEdge(u, v, 0, costVU);
                 undirected.addEdge(v, u, 0, costVU);
             }
-
-            // case 3: both exist, keep smaller cost
             else if (foundUV && foundVU) {
                 double minCost = costUV;
+
                 if (costVU < minCost) {
                     minCost = costVU;
                 }
@@ -543,37 +583,34 @@ Graph Graph::makeUndirectedGraph() {
 
     return undirected;
 }
-// Prim Minimum Spanning Tree
-// builds cheapest network connecting all airports
-void Graph::primMST() {
 
+/* =========================
+   Prim MST
+   ========================= */
+
+void Graph::primMST() {
     if (adjList.empty()) return;
 
     vector<string> visited;
-    visited.push_back(adjList[0].airport); // start with first airport
+    visited.push_back(adjList[0].airport);
 
     double totalCost = 0;
 
     cout << "\nPrim MST edges:\n";
 
     while (visited.size() < adjList.size()) {
-
         double bestCost = 1e9;
         string bestFrom;
         string bestTo;
 
-        // search edges leaving visited set
         for (const auto& u : visited) {
-
             vector<Edge>* edges = findAirport(adjList, u);
 
             if (!edges) continue;
 
             for (const auto& edge : *edges) {
-
                 bool alreadyVisited = false;
 
-                // check if destination already in tree
                 for (const auto& v : visited) {
                     if (v == edge.destination) {
                         alreadyVisited = true;
@@ -581,7 +618,6 @@ void Graph::primMST() {
                     }
                 }
 
-                // choose smallest edge
                 if (!alreadyVisited && edge.cost < bestCost) {
                     bestCost = edge.cost;
                     bestFrom = u;
@@ -595,8 +631,10 @@ void Graph::primMST() {
             return;
         }
 
-        cout << bestFrom << " -> " << bestTo
-             << " cost " << bestCost << endl;
+        cout << bestFrom << " -> "
+             << bestTo
+             << " cost "
+             << bestCost << endl;
 
         totalCost += bestCost;
         visited.push_back(bestTo);
@@ -605,62 +643,44 @@ void Graph::primMST() {
     cout << "Total MST Cost: " << totalCost << endl;
 }
 
-// create n separate airport groups
+/* =========================
+   Kruskal MST / Airport Groups
+   ========================= */
+
 AirportGroups::AirportGroups(int n) {
+    parent.resize(n);
 
-    parent.resize(n); // allocate space for n airports
-
-    // initially each airport is its own group
     for (int i = 0; i < n; i++) {
         parent[i] = i;
     }
 }
 
-
-// find the root parent of airport x
 int AirportGroups::find(int x) {
-
-    // if x is its own parent, it is the root
     if (parent[x] == x) {
         return x;
     }
 
-    // otherwise keep following parent pointers
     return find(parent[x]);
 }
 
-
-// merge two airport groups together
 void AirportGroups::unite(int a, int b) {
-
-    // find the root group for each airport
     int rootA = find(a);
     int rootB = find(b);
 
-    // if they are in different groups
     if (rootA != rootB) {
-
-        // attach group B under group A
         parent[rootB] = rootA;
     }
 }
 
-// Kruskal Minimum Spanning Tree
-// selects cheapest edges without creating cycles
 void Graph::kruskalMST() {
-
     vector<MSTEdge> edges;
 
-    // collect undirected edges
     for (int i = 0; i < adjList.size(); i++) {
-
         string u = adjList[i].airport;
 
         for (const auto& edge : adjList[i].edges) {
-
             string v = edge.destination;
 
-            // keep only one copy of each edge
             if (u < v) {
                 MSTEdge e;
                 e.from = u;
@@ -672,12 +692,9 @@ void Graph::kruskalMST() {
         }
     }
 
-    // sort edges by cost
     for (int i = 0; i < edges.size(); i++) {
         for (int j = i + 1; j < edges.size(); j++) {
-
             if (edges[j].cost < edges[i].cost) {
-
                 MSTEdge temp = edges[i];
                 edges[i] = edges[j];
                 edges[j] = temp;
@@ -693,15 +710,12 @@ void Graph::kruskalMST() {
     cout << "\nKruskal MST edges:\n";
 
     for (const auto& edge : edges) {
-
         int u = getAirportIndex(adjList, edge.from);
         int v = getAirportIndex(adjList, edge.to);
 
         if (u == -1 || v == -1) continue;
 
-        // add edge only if it does not form a cycle
         if (groups.find(u) != groups.find(v)) {
-
             groups.unite(u, v);
 
             cout << edge.from << " -> "
