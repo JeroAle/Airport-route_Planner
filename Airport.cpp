@@ -16,8 +16,8 @@ using namespace std;
 string getStateFromCity(const string& cityState) {
 
     // find the comma that separates city and state
-    size_t commaPos = cityState.find(',');
-
+    size_t commaPos = cityState.find(','); 
+ 
     // if there is no comma, return empty
     if (commaPos == string::npos) {
         return "";
@@ -221,11 +221,13 @@ PathResult Graph::dijkstra(const string& start,
                            const string& end,
                            bool useDistance) {
 
-    vector<pair<string,double>> dist;
-    vector<pair<string,string>> prev;
+    // Step 1: create structures to track distances and previous nodes
+    vector<pair<string,double>> dist;      // airport + best known distance
+    vector<pair<string,string>> prev;      // airport + previous airport in path
 
-    const double INF = 1e9;
+    const double INF = 1e9;                // large number representing infinity
 
+    // Step 2: initialize all airports with infinite distance
     for (auto& port : adjList) {
         dist.push_back({port.airport, INF});
         prev.push_back({port.airport, ""});
@@ -234,6 +236,7 @@ PathResult Graph::dijkstra(const string& start,
     bool startFound = false;
     bool endFound = false;
 
+    // Step 3: set starting airport distance to 0
     for (auto& p : dist) {
         if (p.first == start) {
             p.second = 0;
@@ -244,24 +247,28 @@ PathResult Graph::dijkstra(const string& start,
         }
     }
 
+    // Step 4: check if airports exist
     if (!startFound || !endFound) {
         cout << "Invalid airport code.\n";
         PathResult result;
         return result;
     }
 
-    vector<string> visited;
+    vector<string> visited;   // stores airports already processed
 
+    // Step 5: main loop of Dijkstra
     for (size_t i = 0; i < adjList.size(); i++) {
 
         string current;
         double minDist = INF;
         int minIdx = -1;
 
+        // Step 6: find the unvisited airport with the smallest distance
         for (size_t j = 0; j < dist.size(); j++) {
 
             bool isVisited = false;
 
+            // check if airport already visited
             for (const auto& v : visited) {
                 if (v == dist[j].first) {
                     isVisited = true;
@@ -269,6 +276,7 @@ PathResult Graph::dijkstra(const string& start,
                 }
             }
 
+            // update smallest distance
             if (!isVisited && dist[j].second < minDist) {
                 minDist = dist[j].second;
                 current = dist[j].first;
@@ -276,28 +284,38 @@ PathResult Graph::dijkstra(const string& start,
             }
         }
 
+        // Step 7: if no reachable airport remains, stop
         if (minIdx == -1 || minDist == INF) break;
 
+        // mark airport as visited
         visited.push_back(current);
 
+        // if destination reached, stop early
         if (current == end) break;
 
+        // Step 8: get neighbors (outgoing flights)
         vector<Edge>* edges = findAirport(adjList, current);
 
         if (edges) {
 
             for (const Edge& edge : *edges) {
 
+                // Step 9: choose distance or cost as weight
                 double weight = useDistance ? edge.distance : edge.cost;
+
+                // calculate possible new distance
                 double newDist = minDist + weight;
 
+                // Step 10: relax edges (update neighbor distances)
                 for (size_t j = 0; j < dist.size(); j++) {
 
                     if (dist[j].first == edge.destination &&
                         newDist < dist[j].second) {
 
+                        // update shorter distance
                         dist[j].second = newDist;
 
+                        // store previous airport for path reconstruction
                         for (auto& p : prev) {
                             if (p.first == edge.destination) {
                                 p.second = current;
@@ -316,6 +334,7 @@ PathResult Graph::dijkstra(const string& start,
 
     double endDist = INF;
 
+    // Step 11: find final distance to destination
     for (const auto& d : dist) {
         if (d.first == end) {
             endDist = d.second;
@@ -323,10 +342,12 @@ PathResult Graph::dijkstra(const string& start,
         }
     }
 
+    // if destination unreachable
     if (endDist == INF) {
         return result;
     }
 
+    // Step 12: reconstruct path using prev array
     string current = end;
 
     while (current != start) {
@@ -343,14 +364,17 @@ PathResult Graph::dijkstra(const string& start,
             }
         }
 
+        // safety check if path cannot be reconstructed
         if (!foundPrev || current == "") {
             result.path.clear();
             return result;
         }
     }
 
+    // add starting airport
     result.path.push_back(start);
 
+    // Step 13: reverse the path so it goes start → destination
     vector<string> reversed;
 
     for (int i = result.path.size() - 1; i >= 0; i--) {
@@ -358,7 +382,7 @@ PathResult Graph::dijkstra(const string& start,
     }
 
     result.path = reversed;
-    result.totalWeight = endDist;
+    result.totalWeight = endDist;   // store final distance or cost
 
     return result;
 }
@@ -487,29 +511,52 @@ void Graph::printPath(const PathResult& result) {
    ========================= */
 
 void Graph::countConnections() {
+
+    // Vector that will store each airport and its total number of connections
     vector<AirportConnections> totals;
 
+    // Loop through every airport in the adjacency list
     for (auto& port : adjList) {
+
+        // Count outbound flights (edges leaving this airport)
         int outbound = port.edges.size();
+
+        // Initialize inbound flight counter
         int inbound = 0;
 
+        // Check every other airport in the graph
         for (auto& other : adjList) {
+
+            // Look through all of their outgoing edges
             for (auto& edge : other.edges) {
+
+                // If an edge's destination is the current airport,
+                // that means a flight is arriving here (inbound connection)
                 if (edge.destination == port.airport) {
                     inbound++;
                 }
             }
         }
 
+        // Create a struct to store the airport and its total connections
         AirportConnections item;
+
+        // Save airport name
         item.airport = port.airport;
+
+        // Total connections = inbound flights + outbound flights
         item.connections = inbound + outbound;
 
+        // Add the result to the totals vector
         totals.push_back(item);
     }
 
+    // Sort airports by number of connections (highest first)
+    // This is a simple selection-style sorting approach
     for (int i = 0; i < totals.size(); i++) {
         for (int j = i + 1; j < totals.size(); j++) {
+
+            // If airport j has more connections than airport i, swap them
             if (totals[j].connections > totals[i].connections) {
                 AirportConnections temp = totals[i];
                 totals[i] = totals[j];
@@ -518,8 +565,10 @@ void Graph::countConnections() {
         }
     }
 
+    // Print header
     cout << "\nAirport connections (highest first):\n";
 
+    // Output the sorted list of airports and their connection counts
     for (auto& p : totals) {
         cout << p.airport << " : " << p.connections << endl;
     }
