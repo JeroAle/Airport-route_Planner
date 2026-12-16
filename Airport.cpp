@@ -125,9 +125,8 @@ void Graph::addEdge(const string& origin,
                     double distance,
                     double cost) {
 
-    vector<Edge>& edges = getOrCreateAirport(adjList, origin);
-
     getOrCreateAirport(adjList, destination);
+    vector<Edge>& edges = getOrCreateAirport(adjList, origin);
 
     edges.push_back(Edge(destination, distance, cost));
 }
