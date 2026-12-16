@@ -97,7 +97,7 @@ vector<Edge>* findAirport(
 // find index of airport in adjacency list
 // used by Kruskal to map airport code → index
 int getAirportIndex(vector<EdgePort>& adjList, const string& airport) {
-    for (int i = 0; i < adjList.size(); i++) {
+    for (size_t i = 0; i < adjList.size(); i++) {
         if (adjList[i].airport == airport) {
             return i;
         }
@@ -552,8 +552,8 @@ void Graph::countConnections() {
 
     // Sort airports by number of connections (highest first)
     // This is a simple selection-style sorting approach
-    for (int i = 0; i < totals.size(); i++) {
-        for (int j = i + 1; j < totals.size(); j++) {
+    for (size_t i = 0; i < totals.size(); i++) {
+        for (size_t j = i + 1; j < totals.size(); j++) {
 
             // If airport j has more connections than airport i, swap them
             if (totals[j].connections > totals[i].connections) {
@@ -580,10 +580,10 @@ void Graph::countConnections() {
 Graph Graph::makeUndirectedGraph() {
     Graph undirected;
 
-    for (int i = 0; i < adjList.size(); i++) {
+    for (size_t i = 0; i < adjList.size(); i++) {
         string u = adjList[i].airport;
 
-        for (int j = i + 1; j < adjList.size(); j++) {
+        for (size_t j = i + 1; j < adjList.size(); j++) {
             string v = adjList[j].airport;
 
             bool foundUV = false;
@@ -723,7 +723,7 @@ void AirportGroups::unite(int a, int b) {
 void Graph::kruskalMST() {
     vector<MSTEdge> edges;
 
-    for (int i = 0; i < adjList.size(); i++) {
+    for (size_t i = 0; i < adjList.size(); i++) {
         string u = adjList[i].airport;
 
         for (const auto& edge : adjList[i].edges) {
@@ -740,8 +740,8 @@ void Graph::kruskalMST() {
         }
     }
 
-    for (int i = 0; i < edges.size(); i++) {
-        for (int j = i + 1; j < edges.size(); j++) {
+    for (size_t i = 0; i < edges.size(); i++) {
+        for (size_t j = i + 1; j < edges.size(); j++) {
             if (edges[j].cost < edges[i].cost) {
                 MSTEdge temp = edges[i];
                 edges[i] = edges[j];
@@ -776,7 +776,7 @@ void Graph::kruskalMST() {
         }
     }
 
-    if (edgesUsed < adjList.size() - 1) {
+    if (edgesUsed + 1 < adjList.size()) {
         cout << "Graph is disconnected. Minimum spanning forest shown." << endl;
     }
 
