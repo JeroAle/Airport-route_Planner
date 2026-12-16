@@ -753,7 +753,7 @@ void Graph::kruskalMST() {
     AirportGroups groups(adjList.size());
 
     double totalCost = 0;
-    int edgesUsed = 0;
+    size_t edgesUsed = 0;
 
     cout << "\nKruskal MST edges:\n";
 
